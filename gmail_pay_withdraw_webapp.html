@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gmail Pay</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg-top: #1d2b38;
+      --bg-main: #131d27;
+      --card: #1d2936;
+      --card-elevated: #22303f;
+      --card-lite: #18232e;
+      --border: rgba(255, 255, 255, 0.06);
+      --text: #f4f7fa;
+      --muted: #7f91a4;
+      --muted-2: #5d7084;
+      --green: #00c853;
+      --green-badge-bg: rgba(0, 200, 83, 0.14);
+      --green-badge-text: #16d966;
+      --amber-badge-bg: rgba(245, 158, 11, 0.15);
+      --amber-badge-text: #fbbf24;
+      --red-badge-bg: rgba(239, 68, 68, 0.15);
+      --red-badge-text: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg-main);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 42px;
+    }
+
+    /* Top Header Section matching screenshot */
+    .hero-header {
+      background: linear-gradient(180deg, #21303f 0%, #192531 100%);
+      padding: 14px 16px 26px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .profile-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(16, 24, 32, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 5px 14px 5px 6px;
+      border-radius: 999px;
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #0ea5e9, #1d4ed8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .user-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .user-country {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 1px;
+    }
+
+    .refresh-circle {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(16, 24, 32, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #38bdf8;
+      cursor: pointer;
+      transition: transform 0.25s ease;
+    }
+
+    .refresh-circle:active {
+      transform: rotate(180deg);
+    }
+
+    /* Balance Display: Lite when 0, Highlighted when > 0 */
+    .balance-center {
+      text-align: center;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .balance-center.is-zero {
+      opacity: 0.72;
+    }
+
+    .balance-center.is-active {
+      opacity: 1;
+    }
+
+    .bal-cap {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.1px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .bal-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 4px;
+      margin: 6px 0 4px;
+    }
+
+    .bal-rs {
+      font-size: 24px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .balance-center.is-active .bal-rs {
+      color: #4ade80;
+    }
+
+    .bal-num {
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: #ffffff;
+    }
+
+    .bal-usdt {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Content Container */
+    .container {
+      padding: 16px 14px 0;
+    }
+
+    .sec-head {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin: 16px 2px 10px;
+    }
+
+    .sec-head:first-child {
+      margin-top: 2px;
+    }
+
+    /* Quick Withdraw Card (Dim/Lite at 0, Highlighted when > 0) */
+    .quick-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .quick-card.is-zero {
+      background: var(--card-lite);
+      opacity: 0.65;
+    }
+
+    .quick-card.is-active {
+      background: linear-gradient(135deg, rgba(0, 200, 83, 0.14), var(--card));
+      border-color: rgba(0, 200, 83, 0.45);
+      opacity: 1;
+    }
+
+    .quick-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-sq {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: #e9eef3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .q-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .q-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .quick-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .q-amt {
+      text-align: right;
+    }
+
+    .q-inr {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .quick-card.is-active .q-inr {
+      color: #4ade80;
+    }
+
+    .q-usd {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    /* Withdraw To 3-Column Icon Grid matching Screenshot 1 */
+    .withdraw-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 10px 14px;
+    }
+
+    .withdraw-box.is-zero {
+      opacity: 0.78;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px 6px;
+    }
+
+    .grid-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .grid-item:active {
+      transform: scale(0.95);
+    }
+
+    .app-icon-wrap {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 7px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .flag-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #1d2936;
+      border: 2px solid #1d2936;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      overflow: hidden;
+    }
+
+    .g-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .g-min {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(13, 20, 28, 0.7);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* Highlighted Withdrawn Banner matching Screenshot 2 (Shown when balance > 0 or payouts > 0) */
+    .withdrawn-banner {
+      display: none;
+      margin-top: 16px;
+      background: radial-gradient(circle at 20% 15%, rgba(0, 200, 83, 0.26), rgba(24, 37, 48, 0.96) 65%);
+      border: 1px solid rgba(0, 200, 83, 0.38);
+      border-radius: 18px;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .withdrawn-banner.visible {
+      display: block;
+    }
+
+    .wb-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .wb-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(0, 200, 83, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .wb-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .wb-total {
+      font-size: 26px;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.15;
+    }
+
+    .wb-coins {
+      position: absolute;
+      right: 16px;
+      top: 16px;
+      font-size: 20px;
+      opacity: 0.9;
+    }
+
+    .wb-sub {
+      font-size: 12.5px;
+      color: #9cb0c4;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .wb-promo {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #dce6f0;
+      margin-bottom: 14px;
+    }
+
+    .wb-promo span {
+      color: #16d966;
+      font-weight: 700;
+    }
+
+    .btn-share-green {
+      width: 100%;
+      background: #00c853;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 13px;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 200, 83, 0.3);
+    }
+
+    .btn-share-green:active {
+      transform: scale(0.99);
+    }
+
+    /* Grouped Recent List matching Screenshot 2 */
+    .recent-group {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .recent-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      gap: 10px;
+    }
+
+    .recent-row:last-child {
+      border-bottom: none;
+    }
+
+    .r-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .r-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .r-info {
+      min-width: 0;
+    }
+
+    .r-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .r-date {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .r-code {
+      display: inline-block;
+      margin-top: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      color: #4ade80;
+      background: rgba(0, 200, 83, 0.12);
+      border: 1px solid rgba(0, 200, 83, 0.35);
+      padding: 3px 8px;
+      border-radius: 6px;
+      word-break: break-all;
+    }
+
+    .r-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .r-amt {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .pill {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .pill.DONE {
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+    }
+
+    .pill.PENDING {
+      background: var(--amber-badge-bg);
+      color: var(--amber-badge-text);
+    }
+
+    .pill.REJECTED {
+      background: var(--red-badge-bg);
+      color: var(--red-badge-text);
+    }
+
+    .empty-recent {
+      padding: 18px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Bottom Sheet Modal for Confirm / Cancel */
+    .sheet-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 12, 18, 0.78);
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 999;
+    }
+
+    .sheet-overlay.open {
+      display: flex;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 480px;
+      background: #1b2734;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px 24px;
+      animation: slideUp 0.18s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 0 auto 14px;
+    }
+
+    .sheet-title {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .sheet-note {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #d6eeff;
+      margin-bottom: 12px;
+    }
+
+    .sheet-desc {
+      font-size: 13px;
+      color: #b8c7d6;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+
+    .sheet-input {
+      width: 100%;
+      background: #111922;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #fff;
+      font-size: 14px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .sheet-input:focus {
+      border-color: #00c853;
+    }
+
+    .sheet-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-sheet-cancel {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: #283747;
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-sheet-confirm {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: #00c853;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Custom Toast Notification (replaces unsupported Telegram showAlert / showPopup) */
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #22303f;
+      color: #f4f7fa;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 2000;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast-msg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header matching Screenshot 1 -->
+  <div class="hero-header">
+    <div class="profile-row">
+      <div class="user-pill">
+        <div class="avatar" id="userAvatar">G</div>
+        <div>
+          <div class="user-name" id="userName">Gmail Pay User</div>
+          <div class="user-country">🇮🇳 India</div>
+        </div>
+      </div>
+      <button class="refresh-circle" onclick="loadState()" title="Refresh">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+          <path d="M16 16h5v5"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Balance Center: Lite when 0, Highlighted when > 0 -->
+    <div class="balance-center is-zero" id="balanceCenter">
+      <div class="bal-cap">AVAILABLE BALANCE</div>
+      <div class="bal-main">
+        <span class="bal-rs">₹</span>
+        <span class="bal-num" id="balAmount">0.00</span>
+      </div>
+      <div class="bal-usdt" id="balUsdt">≈ 0.00 USDT</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Quick Withdraw Row -->
+    <div class="sec-head">QUICK WITHDRAW</div>
+    <div class="quick-card is-zero" id="quickCard" onclick="openMethod('UPI')">
+      <div class="quick-left">
+        <div class="icon-sq">
+          <!-- UPI Triangle SVG -->
+          <svg width="24" height="24" viewBox="0 0 24 24">
+            <polygon points="10,4 18,12 10,20" fill="#16a34a"/>
+            <polygon points="6,4 14,12 6,20" fill="#f97316"/>
+          </svg>
+        </div>
+        <div>
+          <div class="q-title">UPI</div>
+          <div class="q-sub" id="quickUpiSub">Tap to withdraw via UPI</div>
+        </div>
+      </div>
+      <div class="quick-right">
+        <div class="q-amt">
+          <div class="q-inr" id="quickInr">₹0.00</div>
+          <div class="q-usd" id="quickUsd">+$0.00</div>
+        </div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Withdraw To Grid (Your 4 Methods in Screenshot Style) -->
+    <div class="sec-head">WITHDRAW TO</div>
+    <div class="withdraw-box is-zero" id="withdrawBox">
+      <div class="grid-3">
+        <!-- 1. UPI -->
+        <div class="grid-item" onclick="openMethod('UPI')">
+          <div class="app-icon-wrap" style="background:#e9eef3;">
+            <svg width="28" height="28" viewBox="0 0 24 24">
+              <polygon points="11,3 19,12 11,21" fill="#16a34a"/>
+              <polygon points="6,3 14,12 6,21" fill="#f97316"/>
+            </svg>
+            <span class="flag-badge">🇮🇳</span>
+          </div>
+          <div class="g-name">UPI</div>
+          <div class="g-min">Instant INR</div>
+        </div>
+
+        <!-- 2. USDT (BEP20) -->
+        <div class="grid-item" onclick="openMethod('BEP20')">
+          <div class="app-icon-wrap" style="background:#0f9d76;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M8 8h8M12 8v9"/>
+            </svg>
+            <span class="flag-badge" style="background:#f3ba2f;color:#111;font-size:10px;font-weight:900;">◆</span>
+          </div>
+          <div class="g-name">USDT (BEP20)</div>
+          <div class="g-min">Full Balance</div>
+        </div>
+
+        <!-- 3. Redeem Code -->
+        <div class="grid-item" onclick="openMethod('REDEEM')">
+          <div class="app-icon-wrap" style="background:linear-gradient(135deg,#0284c7,#2563eb);">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="#ffffff">
+              <path d="M4 3.5l14.5 8.5L4 20.5V3.5z"/>
+            </svg>
+            <span class="flag-badge" style="background:#2563eb;color:#fff;font-size:10px;">★</span>
+          </div>
+          <div class="g-name">Redeem Code</div>
+          <div class="g-min">Gift Code</div>
+        </div>
+
+        <!-- 4. Amazon Voucher -->
+        <div class="grid-item" onclick="openMethod('AMAZON')">
+          <div class="app-icon-wrap" style="background:#232f3e;">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ff9900" stroke-width="2.3" stroke-linecap="round">
+              <path d="M5 14c4 3 10 3 14 0"/>
+              <path d="M17 12l2 2-2.5 1.5"/>
+              <text x="8" y="11" fill="#ffffff" stroke="none" font-size="10" font-weight="800">a</text>
+            </svg>
+            <span class="flag-badge">🇮🇳</span>
+          </div>
+          <div class="g-name">Amazon Voucher</div>
+          <div class="g-min">eGift Card</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Highlighted "YOU'VE WITHDRAWN" Card matching Screenshot 2 (Activates when Balance > 0) -->
+    <div class="withdrawn-banner" id="withdrawnBanner">
+      <div class="wb-coins">🪙</div>
+      <div class="wb-top">
+        <div class="wb-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24">
+            <polygon points="11,3 19,12 11,21" fill="#16a34a"/>
+            <polygon points="6,3 14,12 6,21" fill="#f97316"/>
+          </svg>
+        </div>
+        <div>
+          <div class="wb-label">YOU'VE WITHDRAWN</div>
+          <div class="wb-total" id="withdrawnTotal">₹0.00</div>
+        </div>
+      </div>
+      <div class="wb-sub" id="withdrawnMeta">0 payouts • last to UPI • received ✅</div>
+      <div class="wb-promo">
+        Let your friends earn too! Share your payout and earn <span>₹7.43</span> for every account they get accepted.
+      </div>
+      <button class="btn-share-green" onclick="shareInvite()">
+        <span>🚀</span>
+        <span>Share &amp; invite friends</span>
+      </button>
+    </div>
+
+    <!-- Recent Withdrawals matching Screenshot 2 -->
+    <div class="sec-head">RECENT</div>
+    <div class="recent-group" id="recentGroup">
+      <div class="empty-recent">No withdrawals yet.</div>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet Confirm / Cancel Modal -->
+  <div class="sheet-overlay" id="sheetOverlay">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-title" id="sheetTitle">Withdraw</div>
+      <div class="sheet-note" id="sheetNote" style="display:none;"></div>
+      <div class="sheet-desc" id="sheetDesc"></div>
+      <input class="sheet-input" id="sheetInput" type="text" placeholder="" />
+      <div class="sheet-actions">
+        <button class="btn-sheet-cancel" onclick="closeSheet()">Cancel</button>
+        <button class="btn-sheet-confirm" onclick="confirmWithdraw()">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Toast Message Box -->
+  <div class="toast-msg" id="toastMsg"></div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    let toastTimer = null;
+    function showNotice(text) {
+      const el = document.getElementById("toastMsg");
+      if (!el) return;
+      el.textContent = text;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove("show");
+      }, 2600);
+    }
+
+    let selectedMethod = null;
+    let state = {
+      user_id: resolveUserId(),
+      balance: 0,
+      withdrawn_total: 0,
+      payout_count: 0,
+      last_method: "UPI",
+      last_upi: "",
+      recent: []
+    };
+
+    function resolveUserId() {
+      const q = new URLSearchParams(window.location.search);
+      if (q.get("uid")) return parseInt(q.get("uid"), 10) || 0;
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) {
+        return tg.initDataUnsafe.user.id;
+      }
+      return 0;
+    }
+
+    function applyUserProfile() {
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        const u = tg.initDataUnsafe.user;
+        const fullName = [u.first_name, u.last_name].filter(Boolean).join(" ") || u.username || "Gmail Pay User";
+        document.getElementById("userName").textContent = fullName;
+        const av = document.getElementById("userAvatar");
+        if (u.photo_url) {
+          av.innerHTML = `<img src="${u.photo_url}" alt="avatar" />`;
+        } else {
+          av.textContent = fullName.charAt(0).toUpperCase();
+        }
+      }
+    }
+
+    async function loadState() {
+      const uid = resolveUserId();
+      const q = new URLSearchParams(window.location.search);
+
+      if (uid > 0) {
+        try {
+          const res = await fetch(`/api/state?user_id=${uid}`);
+          if (res.ok) {
+            const data = await res.json();
+            state = { ...state, ...data, user_id: uid };
+          }
+        } catch (_) {}
+      }
+
+      if (q.get("balance") !== null && Number(state.balance) === 0) {
+        state.balance = parseFloat(q.get("balance")) || 0;
+      }
+
+      render();
+    }
+
+    function render() {
+      const bal = Number(state.balance || 0);
+      const usdt = (bal / 88).toFixed(2);
+
+      document.getElementById("balAmount").textContent = bal.toFixed(2);
+      document.getElementById("balUsdt").textContent = `≈ ${usdt} USDT`;
+      document.getElementById("quickInr").textContent = `₹${bal.toFixed(2)}`;
+      document.getElementById("quickUsd").textContent = `+$${usdt}`;
+      if (state.last_upi) {
+        document.getElementById("quickUpiSub").textContent = state.last_upi;
+      }
+
+      const balCenter = document.getElementById("balanceCenter");
+      const quickCard = document.getElementById("quickCard");
+      const withdrawBox = document.getElementById("withdrawBox");
+      const banner = document.getElementById("withdrawnBanner");
+
+      if (bal > 0) {
+        balCenter.classList.remove("is-zero");
+        balCenter.classList.add("is-active");
+        quickCard.classList.remove("is-zero");
+        quickCard.classList.add("is-active");
+        withdrawBox.classList.remove("is-zero");
+        banner.classList.add("visible");
+      } else {
+        balCenter.classList.add("is-zero");
+        balCenter.classList.remove("is-active");
+        quickCard.classList.add("is-zero");
+        quickCard.classList.remove("is-active");
+        withdrawBox.classList.add("is-zero");
+        banner.classList.remove("visible");
+      }
+
+      document.getElementById("withdrawnTotal").textContent = `₹${Number(state.withdrawn_total || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("withdrawnMeta").textContent =
+        `${state.payout_count || 0} payouts • last to ${state.last_method || "UPI"} • received ✅`;
+
+      const recentGroup = document.getElementById("recentGroup");
+      const list = state.recent || [];
+      if (!list.length) {
+        recentGroup.innerHTML = `<div class="empty-recent">No recent withdrawals yet.</div>`;
+        return;
+      }
+
+      recentGroup.innerHTML = list.map(item => {
+        const st = String(item.status || "PENDING").toUpperCase();
+        const badgeText = st === "DONE" ? "Done" : (st === "REJECTED" ? "Rejected" : "Pending");
+        const methodTitle = item.method === "BEP20" ? "USDT (BEP20)" : item.method;
+        const codeHtml = (st === "DONE" && item.voucher_code)
+          ? `<div class="r-code">Code: ${escapeHtml(item.voucher_code)}</div>`
+          : "";
+
+        return `
+          <div class="recent-row">
+            <div class="r-left">
+              ${getMethodIconHtml(item.method)}
+              <div class="r-info">
+                <div class="r-title">${escapeHtml(methodTitle)}</div>
+                <div class="r-date">${escapeHtml(item.created_at || "Today")}</div>
+                ${codeHtml}
+              </div>
+            </div>
+            <div class="r-right">
+              <div class="r-amt">-₹${Number(item.amount || 0).toFixed(2)}</div>
+              <span class="pill ${st}">${badgeText}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function getMethodIconHtml(method) {
+      if (method === "BEP20") {
+        return `<div class="r-icon" style="background:#0f9d76;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2">
+            <circle cx="12" cy="12" r="9"/><path d="M8 8h8M12 8v9"/>
+          </svg>
+        </div>`;
+      }
+      if (method === "REDEEM") {
+        return `<div class="r-icon" style="background:#2563eb;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M4 3.5l14.5 8.5L4 20.5V3.5z"/></svg>
+        </div>`;
+      }
+      if (method === "AMAZON") {
+        return `<div class="r-icon" style="background:#232f3e;color:#ff9900;font-weight:800;font-size:18px;">a</div>`;
+      }
+      return `<div class="r-icon" style="background:#f1f5f9;">
+        <svg width="22" height="22" viewBox="0 0 24 24">
+          <polygon points="11,3 19,12 11,21" fill="#16a34a"/>
+          <polygon points="6,3 14,12 6,21" fill="#f97316"/>
+        </svg>
+      </div>`;
+    }
+
+    function openMethod(method) {
+      const bal = Number(state.balance || 0);
+      if (bal <= 0) {
+        showNotice("Available balance ₹0.00 hai.");
+        return;
+      }
+
+      selectedMethod = method;
+      const titleEl = document.getElementById("sheetTitle");
+      const noteEl = document.getElementById("sheetNote");
+      const descEl = document.getElementById("sheetDesc");
+      const inputEl = document.getElementById("sheetInput");
+
+      noteEl.style.display = "none";
+      inputEl.style.display = "block";
+      inputEl.value = "";
+
+      if (method === "UPI") {
+        titleEl.textContent = "UPI Withdrawal";
+        descEl.textContent = `Available Balance: ₹${bal.toFixed(2)}. Apni UPI ID dalein aur Confirm dabayein.`;
+        inputEl.placeholder = "Enter UPI ID (e.g. anshraj29@fam)";
+      } else if (method === "BEP20") {
+        titleEl.textContent = "USDT (BEP20) Withdrawal";
+        descEl.textContent = `Poore balance ₹${bal.toFixed(2)} ka withdrawal lagega. Apna BEP20 address dalein aur Confirm dabayein.`;
+        inputEl.placeholder = "Enter BEP20 Address (0x...)";
+      } else if (method === "REDEEM") {
+        titleEl.textContent = "Redeem Code";
+        noteEl.style.display = "block";
+        noteEl.textContent = "Note: Redeem Code voucher aapke balance ke badle digital gift/store redeem code lene ke kaam aata hai. Admin approve karte hi code bot aur website dono mein dikh jayega.";
+        descEl.textContent = `Full balance ₹${bal.toFixed(2)} ka Redeem Code request bhejne ke liye Confirm dabayein.`;
+        inputEl.style.display = "none";
+        inputEl.value = "Redeem Code";
+      } else if (method === "AMAZON") {
+        titleEl.textContent = "Amazon Voucher";
+        noteEl.style.display = "block";
+        noteEl.textContent = "Note: Amazon Voucher aapke balance ke badle Amazon eGift voucher code lene ke kaam aata hai. Admin approve karte hi voucher code bot aur website dono mein dikh jayega.";
+        descEl.textContent = `Full balance ₹${bal.toFixed(2)} ka Amazon Voucher request bhejne ke liye Confirm dabayein.`;
+        inputEl.style.display = "none";
+        inputEl.value = "Amazon Voucher";
+      }
+
+      document.getElementById("sheetOverlay").classList.add("open");
+    }
+
+    function closeSheet() {
+      document.getElementById("sheetOverlay").classList.remove("open");
+      selectedMethod = null;
+    }
+
+    async function confirmWithdraw() {
+      if (!selectedMethod) return;
+      const bal = Number(state.balance || 0);
+      const inputEl = document.getElementById("sheetInput");
+      const details = inputEl.style.display === "none"
+        ? (selectedMethod === "REDEEM" ? "Redeem Code" : "Amazon Voucher")
+        : inputEl.value.trim();
+
+      if ((selectedMethod === "UPI" || selectedMethod === "BEP20") && !details) {
+        showNotice("Please enter details first.");
+        return;
+      }
+
+      const payload = {
+        user_id: state.user_id,
+        method: selectedMethod,
+        details: details,
+        amount: bal
+      };
+
+      try {
+        const res = await fetch("/api/withdraw", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          const out = await res.json();
+          if (out.ok) {
+            if (selectedMethod === "UPI") state.last_upi = details;
+            closeSheet();
+            await loadState();
+            return;
+          }
+        }
+      } catch (_) {}
+
+      // Fallback local state + Telegram WebApp sendData
+      if (selectedMethod === "UPI") state.last_upi = details;
+      state.balance = 0;
+      state.last_method = selectedMethod;
+      state.recent.unshift({
+        method: selectedMethod,
+        details: details,
+        amount: bal,
+        status: "PENDING",
+        voucher_code: "",
+        created_at: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })
+      });
+
+      if (tg && typeof tg.sendData === "function") {
+        tg.sendData(JSON.stringify(payload));
+      }
+
+      closeSheet();
+      render();
+    }
+
+    function shareInvite() {
+      const shareUrl = `https://t.me/share/url?url=${encodeURIComponent("https://t.me")}&text=${encodeURIComponent("Join Gmail Pay & earn ₹7.43 per referral account!")}`;
+      if (tg && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(shareUrl);
+      } else {
+        window.open(shareUrl, "_blank");
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    applyUserProfile();
+    loadState();
+  </script>
+</body>
+</html>
